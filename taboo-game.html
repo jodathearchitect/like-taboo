@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TABOO — Word Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ===========================
+     DESIGN TOKENS & RESET
+  =========================== */
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #12121a;
+    --glass:    rgba(255,255,255,0.04);
+    --glass-b:  rgba(255,255,255,0.08);
+    --border:   rgba(255,255,255,0.08);
+    --border-h: rgba(255,255,255,0.18);
+
+    --red:      #ff3b5c;
+    --red-dim:  rgba(255,59,92,0.15);
+    --green:    #00e87a;
+    --green-dim:rgba(0,232,122,0.12);
+    --amber:    #ffb830;
+    --amber-dim:rgba(255,184,48,0.12);
+    --blue:     #5b8dff;
+    --blue-dim: rgba(91,141,255,0.12);
+
+    --text:     #f0f0f5;
+    --muted:    rgba(240,240,245,0.45);
+    --faint:    rgba(240,240,245,0.18);
+
+    --radius:   16px;
+    --radius-lg:24px;
+
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-body:    'DM Sans', sans-serif;
+    --font-mono:    'DM Mono', monospace;
+
+    --team-a: #5b8dff;
+    --team-b: #ff3b5c;
+
+    /* ── Teenage Engineering palette ── */
+    --te-yellow:   #e8f400;   /* TE acid yellow — primary accent */
+    --te-orange:   #ff6b1a;   /* TE safety orange */
+    --te-offwhite: #f2ede4;   /* TE warm off-white */
+    --te-gray:     #1e1e26;   /* TE dark matte surface */
+    --te-yellow-dim: rgba(232,244,0,0.10);
+    --te-orange-dim: rgba(255,107,26,0.12);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===========================
+     LAYOUT SHELL
+  =========================== */
+  #app {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Ambient background orbs */
+  #app::before, #app::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  #app::before {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(91,141,255,0.12) 0%, transparent 70%);
+    top: -100px; left: -100px;
+  }
+  #app::after {
+    width: 350px; height: 350px;
+    background: radial-gradient(circle, rgba(255,59,92,0.1) 0%, transparent 70%);
+    bottom: -80px; right: -80px;
+  }
+
+  /* Screens */
+  .screen {
+    display: none;
+    flex-direction: column;
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    position: relative;
+    z-index: 1;
+    padding: 24px 20px;
+    gap: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .screen.active { display: flex; }
+
+  /* ===========================
+     GLASS CARD COMPONENT
+  =========================== */
+  .card {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 20px;
+  }
+  .card-lg {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    padding: 28px 24px;
+  }
+
+  /* ===========================
+     TYPOGRAPHY
+  =========================== */
+  .display { font-family: var(--font-display); letter-spacing: 0.04em; }
+  .mono    { font-family: var(--font-mono); }
+  .muted   { color: var(--muted); }
+  .small   { font-size: 13px; }
+
+  h1 { font-family: var(--font-display); font-size: clamp(48px, 18vw, 80px); line-height: 0.9; letter-spacing: 0.02em; }
+  h2 { font-family: var(--font-display); font-size: clamp(28px, 8vw, 40px); letter-spacing: 0.03em; }
+  h3 { font-size: 18px; font-weight: 600; }
+
+  /* ===========================
+     BUTTONS
+  =========================== */
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px 24px;
+    border-radius: 12px;
+    border: none;
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-primary {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .btn-primary:hover { opacity: 0.9; }
+
+  .btn-ghost {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-ghost:hover { border-color: var(--border-h); background: var(--glass-b); }
+
+  .btn-red   { background: var(--red);   color: #fff; }
+  .btn-green { background: var(--green); color: #000; }
+  .btn-amber { background: var(--amber); color: #000; }
+  .btn-blue  { background: var(--blue);  color: #fff; }
+
+  .btn-full { width: 100%; }
+  .btn-lg   { padding: 18px 28px; font-size: 17px; border-radius: 14px; }
+  .btn-sm   { padding: 10px 16px; font-size: 13px; border-radius: 10px; }
+  .btn-icon { width: 44px; height: 44px; padding: 0; border-radius: 50%; flex-shrink: 0; }
+
+  .btn:disabled { opacity: 0.35; pointer-events: none; }
+
+  /* ===========================
+     FORM ELEMENTS
+  =========================== */
+  label { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 13px 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.15s ease;
+    -webkit-appearance: none;
+  }
+  input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--border-h);
+  }
+  input[type="text"]::placeholder { color: var(--faint); }
+
+  .form-row { display: flex; flex-direction: column; gap: 6px; }
+
+  /* ===========================
+     RANGE SLIDER
+  =========================== */
+  .slider-wrap { position: relative; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: var(--glass-b);
+    border-radius: 3px;
+    outline: none;
+    margin: 8px 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--text);
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .slider-val {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--amber);
+    text-align: right;
+    margin-top: 4px;
+  }
+
+  /* ===========================
+     PACK BADGE
+  =========================== */
+  .pack-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    touch-action: manipulation;
+  }
+  .pack-badge.selected {
+    border-color: var(--blue);
+    background: var(--blue-dim);
+  }
+  .pack-badge .pack-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--faint);
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .pack-badge.selected .pack-dot { background: var(--blue); }
+  .pack-badge .pack-name { flex: 1; font-size: 15px; font-weight: 500; }
+  .pack-badge .pack-count { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+  .pack-badge .pack-del {
+    color: var(--muted);
+    font-size: 16px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    transition: color 0.15s;
+    touch-action: manipulation;
+  }
+  .pack-badge .pack-del:hover { color: var(--red); }
+
+  /* ===========================
+     SCOREBOARD STRIP
+  =========================== */
+  .score-strip {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+  .team-score {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .team-score.left { align-items: flex-start; }
+  .team-score.right { align-items: flex-end; }
+  .team-name {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .team-pts {
+    font-family: var(--font-display);
+    font-size: 40px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+  .team-pts.a { color: var(--team-a); }
+  .team-pts.b { color: var(--team-b); }
+
+  .vs-label {
+    font-family: var(--font-display);
+    font-size: 18px;
+    color: var(--faint);
+  }
+
+  /* ===========================
+     TIMER RING
+  =========================== */
+  .timer-ring-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .timer-ring-wrap svg { transform: rotate(-90deg); }
+  .timer-ring-bg { fill: none; stroke: var(--glass-b); stroke-width: 5; }
+  .timer-ring-track {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.9s linear, stroke 0.4s ease;
+  }
+  .timer-val {
+    position: absolute;
+    font-family: var(--font-display);
+    font-size: 32px;
+    letter-spacing: 0.04em;
+    line-height: 1;
+  }
+
+  /* ===========================
+     WORD CARD (the big one)
+  =========================== */
+  .word-card-outer {
+    perspective: 1000px;
+    position: relative;
+  }
+  .word-card-inner {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .word-card-inner.flipped { transform: rotateY(180deg); }
+  .word-card-face {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .word-card-face.back { position: absolute; inset: 0; transform: rotateY(180deg); }
+
+  .word-card {
+    background: linear-gradient(135deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 100%);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+    padding: 28px 24px;
+    text-align: center;
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    justify-content: center;
+    transition: box-shadow 0.2s;
+  }
+
+  .target-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .target-word {
+    font-family: var(--font-display);
+    font-size: clamp(42px, 12vw, 64px);
+    letter-spacing: 0.02em;
+    line-height: 0.95;
+    color: var(--text);
+  }
+  .taboo-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+  .taboo-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 2px;
+  }
+  .taboo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .taboo-word {
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 6px 10px;
+    background: var(--red-dim);
+    border-radius: 8px;
+    border: 1px solid rgba(255,59,92,0.15);
+  }
+  .taboo-word.struck {
+    text-decoration: line-through;
+    opacity: 0.4;
+  }
+
+  /* ===========================
+     ACTION BUTTONS (GAME)
+  =========================== */
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+  .action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 16px 8px;
+    border-radius: 14px;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: transform 0.1s, opacity 0.15s;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .action-btn:active { transform: scale(0.94); }
+  .action-btn .icon { font-size: 24px; }
+  .action-btn .label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+
+  .action-correct { background: var(--green-dim); border: 1px solid rgba(0,232,122,0.25); color: var(--green); }
+  .action-skip    { background: var(--amber-dim); border: 1px solid rgba(255,184,48,0.25); color: var(--amber); }
+  .action-taboo   { background: var(--red-dim);   border: 1px solid rgba(255,59,92,0.25);  color: var(--red); }
+
+  /* ===========================
+     ANIMATIONS
+  =========================== */
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    15%      { transform: translateX(-12px) rotate(-2deg); }
+    30%      { transform: translateX(10px) rotate(2deg); }
+    45%      { transform: translateX(-8px) rotate(-1deg); }
+    60%      { transform: translateX(7px) rotate(1deg); }
+    75%      { transform: translateX(-4px); }
+    90%      { transform: translateX(3px); }
+  }
+  .shake { animation: shake 0.55s cubic-bezier(0.36,0.07,0.19,0.97); }
+
+  @keyframes correct-flash {
+    0%   { background-color: transparent; }
+    30%  { background-color: rgba(0,232,122,0.12); }
+    100% { background-color: transparent; }
+  }
+  .flash-correct { animation: correct-flash 0.6s ease-out; }
+
+  @keyframes taboo-flash {
+    0%   { background-color: transparent; }
+    25%  { background-color: rgba(255,59,92,0.18); }
+    100% { background-color: transparent; }
+  }
+  .flash-taboo { animation: taboo-flash 0.7s ease-out; }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .slide-up { animation: slide-up 0.35s ease; }
+
+  @keyframes pop {
+    0%   { transform: scale(0.85); opacity: 0; }
+    60%  { transform: scale(1.04); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .pop { animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+
+  @keyframes pulse-ring {
+    0%   { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+
+  /* ===========================
+     SECTION HEADERS
+  =========================== */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .section-head h3 { font-size: 16px; font-weight: 600; }
+  .section-head .small { color: var(--muted); }
+
+  /* ===========================
+     TAG / CHIP
+  =========================== */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    gap: 5px;
+  }
+  .chip-team-a { background: rgba(91,141,255,0.15); color: var(--blue); border: 1px solid rgba(91,141,255,0.25); }
+  .chip-team-b { background: rgba(255,59,92,0.15);  color: var(--red);  border: 1px solid rgba(255,59,92,0.25); }
+
+  /* ===========================
+     REVIEW ITEMS
+  =========================== */
+  /*
+    REVIEW PHASE LOGIC:
+    After a turn ends (timer expires), we show every card played this round.
+    Each card entry has:  word, result (correct/skip/taboo), and two contest buttons.
+    - "Accept" locks the result.
+    - "Contest" flips the result: correct↔skip, taboo↔skip.
+    Points are NOT committed to the scoreboard until "Confirm Turn" is pressed.
+    This lets the opposing team challenge any call the active team made.
+    The `turn` object holds a `log` array: [{card, result, contested}].
+    commitTurn() iterates the log and adjusts scores based on final results.
+  */
+  .review-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .review-item .ri-word { flex: 1; font-weight: 500; font-size: 15px; }
+  .review-item .ri-badge {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .ri-badge.correct { background: var(--green-dim); color: var(--green); border: 1px solid rgba(0,232,122,0.2); }
+  .ri-badge.skip    { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(255,184,48,0.2); }
+  .ri-badge.taboo   { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(255,59,92,0.2); }
+
+  .review-item .ri-contest {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--glass-b);
+    border: 1px solid var(--border);
+    color: var(--text);
+    cursor: pointer;
+    touch-action: manipulation;
+    white-space: nowrap;
+  }
+  .review-item .ri-contest:active { transform: scale(0.95); }
+
+  /* ===========================
+     TOAST
+  =========================== */
+  #toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 12px 22px;
+    border-radius: 40px;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 999;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease;
+    opacity: 0;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* ===========================
+     DIVIDER
+  =========================== */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  /* ===========================
+     LOBBY SCREEN
+  =========================== */
+  .logo-wrap {
+    text-align: center;
+    padding: 20px 0 8px;
+  }
+  .logo-wrap .tagline {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* ===========================
+     TURN TRANSITION SCREEN
+  =========================== */
+  #screen-transition {
+    justify-content: flex-start;
+  }
+  .transition-team-name {
+    font-family: var(--font-display);
+    font-size: clamp(36px, 12vw, 56px);
+    letter-spacing: 0.03em;
+    line-height: 1;
+  }
+  .transition-sub {
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .transition-icon {
+    font-size: 64px;
+  }
+
+  /* ===========================
+     GAME OVER PODIUM
+  =========================== */
+  .podium-winner {
+    text-align: center;
+    padding: 28px 24px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .podium-trophy { font-size: 56px; margin-bottom: 8px; }
+  .podium-name {
+    font-family: var(--font-display);
+    font-size: 40px;
+    letter-spacing: 0.03em;
+    margin-bottom: 4px;
+  }
+  .podium-score { font-size: 16px; color: var(--muted); }
+
+  /* ===========================
+     PROGRESS BAR (alt timer)
+  =========================== */
+  .progress-bar-wrap {
+    height: 6px;
+    background: var(--glass-b);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.9s linear, background 0.4s ease;
+  }
+
+  /* ===========================
+     SCROLLBAR
+  =========================== */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--faint); border-radius: 2px; }
+
+  /* ===========================
+     TABS (Pack Creator)
+  =========================== */
+  .tab-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .tab-row::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .tab-btn.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: transparent;
+  }
+
+  /* ===========================
+     FORBIDDEN WORD INPUTS
+  =========================== */
+  .forbidden-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .forbidden-num {
+    font-size: 11px;
+    color: var(--red);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    font-family: var(--font-mono);
+  }
+
+  /* ===========================
+     EXIT CONFIRM OVERLAY
+  =========================== */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .overlay-sheet {
+    background: #1a1a24;
+    border: 1px solid var(--border-h);
+    border-radius: 20px;
+    padding: 24px 20px;
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: slide-up 0.3s ease;
+  }
+  .overlay-title { font-size: 18px; font-weight: 600; }
+  .overlay-sub   { font-size: 14px; color: var(--muted); }
+
+  /* ===========================
+     SCORE EDITOR
+  =========================== */
+  .score-edit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    gap: 12px;
+  }
+  .score-edit-name { font-size: 15px; font-weight: 500; flex: 1; }
+  .score-stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .score-stepper-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--glass-b);
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: manipulation;
+    transition: transform 0.1s;
+  }
+  .score-stepper-btn:active { transform: scale(0.9); }
+  .score-stepper-val {
+    font-family: var(--font-display);
+    font-size: 28px;
+    letter-spacing: 0.04em;
+    min-width: 36px;
+    text-align: center;
+  }
+
+  /* Turn indicator */
+  .turn-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .turn-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    animation: none;
+  }
+  .turn-dot.live {
+    animation: blink 1.2s ease-in-out infinite;
+  }
+  @keyframes blink {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.2; }
+  }
+
+  /* ===========================
+     AI PACK GENERATOR
+  =========================== */
+  .ai-gen-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ai-topic-row {
+    display: flex;
+    gap: 8px;
+  }
+  .ai-topic-row input { flex: 1; }
+  .ai-topic-row .btn  { flex-shrink: 0; white-space: nowrap; }
+
+  .ai-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ai-status.loading { border-color: var(--blue); color: var(--blue); }
+  .ai-status.success { border-color: var(--green); color: var(--green); }
+  .ai-status.error   { border-color: var(--red);   color: var(--red); }
+
+  .ai-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(91,141,255,0.3);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .ai-preview-card {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ai-preview-word {
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .ai-preview-taboos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ai-taboo-chip {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(255,59,92,0.2);
+  }
+  .ai-cards-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  /* ===========================
+     SOUND TOGGLE
+  =========================== */
+  .sound-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .sound-toggle-label { font-size: 14px; font-weight: 500; }
+  .toggle-pill {
+    width: 44px; height: 26px;
+    border-radius: 13px;
+    background: var(--faint);
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle-pill.on { background: var(--green); }
+  .toggle-pill::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  }
+  .toggle-pill.on::after { transform: translateX(18px); }
+
+  /* ===========================
+     TEENAGE ENGINEERING ACCENTS
+  =========================== */
+
+  /* Logo — TE yellow top rule + glow */
+  .logo-wrap {
+    border-top: 2px solid var(--te-yellow);
+    padding-top: 18px;
+  }
+  .logo-wrap h1 {
+    color: var(--te-offwhite);
+    text-shadow: 0 0 60px rgba(232,244,0,0.12);
+  }
+  .logo-wrap .tagline { letter-spacing: 0.18em; }
+
+  /* Cards — TE matte dark surface */
+  .card, .card-lg { background: rgba(30,30,38,0.75); }
+
+  /* Start Game — TE acid yellow */
+  #start-btn {
+    background: var(--te-yellow);
+    color: #0a0a0f;
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 15px;
+  }
+
+  /* Start Turn — TE orange */
+  #start-turn-btn {
+    background: var(--te-orange);
+    color: var(--te-offwhite);
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Correct action button — TE yellow tint */
+  .action-correct {
+    background: var(--te-yellow-dim);
+    border-color: rgba(232,244,0,0.28);
+    color: var(--te-yellow);
+  }
+
+  /* Pack selected state — TE yellow */
+  .pack-badge.selected {
+    border-color: var(--te-yellow);
+    background: var(--te-yellow-dim);
+  }
+  .pack-badge.selected .pack-dot { background: var(--te-yellow) !important; }
+
+  /* Deck summary — TE yellow */
+  #deck-summary {
+    background: var(--te-yellow-dim) !important;
+    border-color: rgba(232,244,0,0.22) !important;
+  }
+  #deck-summary-text { color: var(--te-yellow) !important; }
+
+  /* AI generate button — TE orange */
+  #ai-gen-btn {
+    background: var(--te-orange);
+    color: var(--te-offwhite);
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  /* Sound toggle ON — TE yellow */
+  .toggle-pill.on { background: var(--te-yellow); }
+
+  /* Live dot on playing screen — TE yellow */
+  #play-dot { background: var(--te-yellow) !important; }
+
+  /* Section headers — TE yellow dot accent */
+  .section-head h3::after {
+    content: ' ·';
+    color: var(--te-yellow);
+    font-size: 20px;
+    line-height: 0;
+    vertical-align: middle;
+    opacity: 0.6;
+  }
+
+  /* Review Confirm button — TE orange */
+  #review-confirm-btn {
+    background: var(--te-orange);
+    color: var(--te-offwhite);
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  /* Game over winner card — TE yellow border glow */
+  .podium-winner { border-color: rgba(232,244,0,0.2); }
+  .podium-trophy { filter: drop-shadow(0 0 14px rgba(232,244,0,0.35)); }
+
+  /* ── End Turn Early: narrow red ghost button ── */
+  #end-turn-btn {
+    background: transparent;
+    border: 1px solid rgba(255,59,92,0.45);
+    color: var(--red);
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 9px 20px;
+    align-self: center;
+    width: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+    font-family: var(--font-body);
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    letter-spacing: 0.04em;
+  }
+  #end-turn-btn:active { transform: scale(0.95); background: var(--red-dim); }
+
+  /* ── End Turn confirm overlay ── */
+  #overlay-end-turn .overlay-sheet { border-color: rgba(255,59,92,0.35); }
+  #end-turn-confirm-btn {
+    background: var(--red);
+    color: #fff;
+    font-size: 19px;
+    padding: 22px 28px;
+    border-radius: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    width: 100%;
+    border: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    font-family: var(--font-body);
+    transition: transform 0.1s, opacity 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #end-turn-confirm-btn:active { transform: scale(0.97); opacity: 0.9; }
+
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============================
+       SCREEN: LOBBY
+  ============================ -->
+  <div id="screen-lobby" class="screen active">
+    <div class="logo-wrap">
+      <h1>TABOO</h1>
+      <p class="tagline">The forbidden word game</p>
+    </div>
+
+    <div class="card slide-up" style="animation-delay:0.05s">
+      <div class="section-head"><h3>Teams</h3></div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="form-row">
+          <label>Team A</label>
+          <input type="text" id="team-a-name" placeholder="Enter team name" maxlength="18" value="Team Alpha">
+        </div>
+        <div class="form-row">
+          <label>Team B</label>
+          <input type="text" id="team-b-name" placeholder="Enter team name" maxlength="18" value="Team Bravo">
+        </div>
+      </div>
+    </div>
+
+    <div class="card slide-up" style="animation-delay:0.1s">
+      <div class="section-head">
+        <h3>Settings</h3>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div>
+          <label>Timer — <span id="timer-label">60s</span></label>
+          <input type="range" id="timer-range" min="30" max="120" step="10" value="60">
+        </div>
+        <div>
+          <label>Rounds (per team)</label>
+          <input type="number" id="rounds-input" min="1" max="20" value="3" style="max-width:80px">
+        </div>
+        <div>
+          <label>Taboo penalty</label>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm" id="penalty-minus" onclick="Game.adjustPenalty(-1)">−</button>
+            <span id="penalty-val" style="display:flex;align-items:center;font-family:var(--font-mono);font-size:16px;min-width:28px;justify-content:center">−1</span>
+            <button class="btn btn-ghost btn-sm" id="penalty-plus" onclick="Game.adjustPenalty(1)">+</button>
+          </div>
+        </div>
+        <div class="sound-toggle" onclick="SoundEngine.toggle()" id="sound-toggle-row">
+          <span class="sound-toggle-label">🔊 Sound Effects</span>
+          <div class="toggle-pill on" id="sound-toggle-pill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card slide-up" style="animation-delay:0.15s">
+      <div class="section-head">
+        <div>
+          <h3>Word Packs</h3>
+          <div class="small muted" style="margin-top:2px">Tap to select — combine multiple</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="UI.showScreen('screen-packs')">+ Create</button>
+      </div>
+      <div id="pack-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      <p id="no-packs-msg" class="small muted" style="display:none;margin-top:4px">No packs yet. Create one above.</p>
+      <!-- Combined deck summary -->
+      <div id="deck-summary" style="display:none;margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--blue-dim);border:1px solid rgba(91,141,255,0.25);display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:13px;color:var(--blue);font-weight:500" id="deck-summary-text">0 cards selected</div>
+        <div style="font-size:11px;color:var(--muted)" id="deck-summary-packs"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-full btn-lg" onclick="Game.startGame()" id="start-btn">Start Game</button>
+    <div style="height:8px"></div>
+  </div>
+
+  <!-- ============================
+       SCREEN: PACK CREATOR
+  ============================ -->
+  <div id="screen-packs" class="screen">
+    <div style="display:flex;align-items:center;gap:12px;padding-top:8px">
+      <button class="btn btn-ghost btn-icon" onclick="UI.showScreen('screen-lobby')">←</button>
+      <h2 style="font-size:28px">Packs</h2>
+    </div>
+
+    <div class="tab-row" id="pack-tabs">
+      <button class="tab-btn active" data-tab="create" onclick="UI.switchPackTab('create')">Create New</button>
+      <button class="tab-btn" data-tab="ai" onclick="UI.switchPackTab('ai')">✦ AI Generate</button>
+      <button class="tab-btn" data-tab="manage" onclick="UI.switchPackTab('manage')">My Packs</button>
+    </div>
+
+    <!-- Create tab -->
+    <div id="pack-tab-create">
+      <div class="card">
+        <h3 style="margin-bottom:14px">New Card</h3>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="form-row">
+            <label>Pack Name</label>
+            <input type="text" id="new-pack-name" placeholder="e.g. Movies, Tech, Food…" maxlength="28">
+          </div>
+          <div class="form-row">
+            <label>Target Word</label>
+            <input type="text" id="new-word" placeholder="The word to guess" maxlength="32">
+          </div>
+          <div>
+            <div class="taboo-label" style="margin-bottom:8px">Forbidden Words</div>
+            <div class="forbidden-grid">
+              <div>
+                <div class="forbidden-num">01</div>
+                <input type="text" class="forbidden-input" placeholder="Forbidden" maxlength="24">
+              </div>
+              <div>
+                <div class="forbidden-num">02</div>
+                <input type="text" class="forbidden-input" placeholder="Forbidden" maxlength="24">
+              </div>
+              <div>
+                <div class="forbidden-num">03</div>
+                <input type="text" class="forbidden-input" placeholder="Forbidden" maxlength="24">
+              </div>
+              <div>
+                <div class="forbidden-num">04</div>
+                <input type="text" class="forbidden-input" placeholder="Forbidden" maxlength="24">
+              </div>
+              <div class="forbidden-grid" style="grid-column:span 2;grid-template-columns:1fr 1fr">
+                <div>
+                  <div class="forbidden-num">05</div>
+                  <input type="text" class="forbidden-input" placeholder="Forbidden" maxlength="24">
+                </div>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full" onclick="PackManager.addCard()">Add Card to Pack</button>
+          <div id="card-preview" style="display:none;flex-direction:column;gap:4px;padding:12px;background:var(--glass);border-radius:10px;border:1px solid var(--border)">
+            <div class="small muted">Cards added this session:</div>
+            <div id="card-preview-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
+          </div>
+        </div>
+      </div>
+      <div style="height:8px"></div>
+      <button class="btn btn-blue btn-full btn-lg" onclick="PackManager.savePack()">Save Pack</button>
+      <div style="height:8px"></div>
+    </div>
+
+    <!-- AI Generate tab -->
+    <div id="pack-tab-ai" style="display:none">
+      <div class="card">
+        <h3 style="margin-bottom:6px">✦ AI Pack Generator</h3>
+        <p class="small muted" style="margin-bottom:14px">Type any topic and Claude will generate a full word pack instantly.</p>
+        <div class="ai-gen-wrap">
+          <div>
+            <label>Topic / Theme</label>
+            <div class="ai-topic-row">
+              <input type="text" id="ai-topic-input" placeholder="e.g. Space, 90s Movies, Cooking…" maxlength="48">
+            </div>
+          </div>
+          <div>
+            <label>Number of cards</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="range" id="ai-count-range" min="5" max="20" step="5" value="10" style="flex:1">
+              <span id="ai-count-label" style="font-family:var(--font-mono);color:var(--amber);font-size:14px;min-width:32px">10</span>
+            </div>
+          </div>
+          <button class="btn btn-blue btn-full" onclick="AIPackGen.generate()" id="ai-gen-btn">
+            ✦ Generate Pack
+          </button>
+          <div id="ai-status-area" style="display:none" class="ai-status">
+            <div class="ai-spinner" id="ai-spinner"></div>
+            <span id="ai-status-text">Generating cards…</span>
+          </div>
+          <div id="ai-cards-preview" style="display:none">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <div class="small muted" id="ai-preview-count">0 cards generated</div>
+              <button class="btn btn-ghost btn-sm" onclick="AIPackGen.regenerate()">↺ Retry</button>
+            </div>
+            <div class="ai-cards-grid" id="ai-cards-list"></div>
+            <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+              <div class="form-row">
+                <label>Save as pack name</label>
+                <input type="text" id="ai-save-name" placeholder="Pack name…" maxlength="28">
+              </div>
+              <button class="btn btn-primary btn-full" onclick="AIPackGen.savePack()">Save Pack →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="height:16px"></div>
+    </div>
+
+    <!-- Manage tab -->
+    <div id="pack-tab-manage" style="display:none">
+      <div id="manage-pack-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      <p id="manage-no-packs" class="small muted" style="display:none;margin-top:4px">No custom packs saved.</p>
+      <div style="height:16px"></div>
+    </div>
+  </div>
+
+  <!-- ============================
+       SCREEN: TRANSITION
+  ============================ -->
+  <div id="screen-transition" class="screen">
+    <!-- Exit game button — top left, subtle -->
+    <div style="display:flex;justify-content:flex-end;padding-top:4px">
+      <button class="btn btn-ghost btn-sm" onclick="UI.showExitConfirm()" style="color:var(--muted);font-size:13px;gap:5px">
+        ✕ Exit Game
+      </button>
+    </div>
+
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center">
+      <div class="transition-icon" id="transition-icon">🎯</div>
+      <div>
+        <div class="transition-sub" id="transition-sub">IT'S YOUR TURN</div>
+        <div class="transition-team-name" id="transition-team"></div>
+      </div>
+
+      <!-- Score strip — tap scores to edit -->
+      <div class="score-strip card" style="width:100%;max-width:360px">
+        <div class="team-score left">
+          <div class="team-name" id="ts-a-name">—</div>
+          <div class="team-pts a" id="ts-a-pts" style="cursor:pointer" onclick="UI.showScoreEditor()" title="Tap to edit scores">0</div>
+        </div>
+        <div class="vs-label" style="cursor:pointer;font-size:13px;color:var(--muted)" onclick="UI.showScoreEditor()">✎ edit</div>
+        <div class="team-score right">
+          <div class="team-name" id="ts-b-name">—</div>
+          <div class="team-pts b" id="ts-b-pts" style="cursor:pointer" onclick="UI.showScoreEditor()" title="Tap to edit scores">0</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-lg" id="start-turn-btn" onclick="Game.startTurn()">
+        Start Turn →
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================
+       SCREEN: PLAYING
+  ============================ -->
+  <div id="screen-playing" class="screen" style="gap:12px">
+    <!-- Header row: scoreboard + timer -->
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px">
+      <div class="turn-indicator">
+        <div class="turn-dot live" id="play-dot" style="background:var(--green)"></div>
+        <span id="playing-team-chip">—</span>
+      </div>
+      <div class="timer-ring-wrap">
+        <svg width="64" height="64" viewBox="0 0 64 64">
+          <circle class="timer-ring-bg" cx="32" cy="32" r="27"/>
+          <circle class="timer-ring-track" id="timer-track" cx="32" cy="32" r="27"
+            stroke-dasharray="169.6" stroke-dashoffset="0" stroke="var(--green)"/>
+        </svg>
+        <span class="timer-val" id="timer-display">60</span>
+      </div>
+    </div>
+
+    <!-- Progress bar (alt visual) -->
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill" style="width:100%;background:var(--green)"></div>
+    </div>
+
+    <!-- Mini score -->
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:0 2px">
+      <div style="font-size:12px;color:var(--muted)">This turn: <span id="turn-score" style="color:var(--text);font-weight:600">0</span></div>
+      <div style="font-size:12px;color:var(--muted)">Deck: <span id="deck-remaining" style="color:var(--text);font-family:var(--font-mono)">—</span></div>
+    </div>
+
+    <!-- Word Card -->
+    <div class="word-card-outer">
+      <div class="word-card-inner" id="word-card-inner">
+        <div class="word-card-face front">
+          <div class="word-card" id="word-card-el">
+            <div>
+              <div class="target-label">Describe this word</div>
+              <div class="target-word" id="current-word">—</div>
+            </div>
+            <div class="taboo-divider"></div>
+            <div>
+              <div class="taboo-label">⛔ Taboo Words</div>
+              <div class="taboo-list" id="taboo-list"></div>
+            </div>
+          </div>
+        </div>
+        <div class="word-card-face back">
+          <div class="word-card" style="background:var(--red-dim);border-color:rgba(255,59,92,0.25)">
+            <div class="taboo-label" style="font-size:28px">⛔</div>
+            <div class="target-word" style="color:var(--red)">TABOO!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-row">
+      <button class="action-btn action-correct" onclick="Game.markResult('correct')">
+        <span class="icon">✓</span>
+        <span class="label">Correct</span>
+      </button>
+      <button class="action-btn action-skip" onclick="Game.markResult('skip')">
+        <span class="icon">→</span>
+        <span class="label">Skip</span>
+      </button>
+      <button class="action-btn action-taboo" onclick="Game.markResult('taboo')">
+        <span class="icon">⛔</span>
+        <span class="label">Taboo</span>
+      </button>
+    </div>
+
+    <!-- End turn manually — narrow red, confirm required -->
+    <div style="display:flex;justify-content:center">
+      <button id="end-turn-btn" onclick="UI.showEndTurnConfirm()">End Turn Early</button>
+    </div>
+    <div style="height:4px"></div>
+  </div>
+
+  <!-- ============================
+       SCREEN: REVIEW
+  ============================ -->
+  <div id="screen-review" class="screen">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px">
+      <div>
+        <div class="muted small" style="margin-bottom:2px">REVIEW TURN</div>
+        <h2 id="review-team-name">Team Alpha</h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="UI.showExitConfirm()" style="color:var(--muted);font-size:13px">✕ Exit</button>
+    </div>
+
+    <!--
+      REVIEW PHASE LOGIC (detailed):
+      ─────────────────────────────
+      When a turn ends (timer hits 0 or player taps "End Turn"),
+      the game enters REVIEW phase.
+
+      State: `Game.state.currentTurn.log` holds every played card:
+        { card: { word, tabooWords }, result: 'correct'|'skip'|'taboo', contested: false }
+
+      UI renders each log entry with:
+        • Word name
+        • Current result badge (correct / skip / taboo)
+        • "Contest" button that cycles the result
+
+      Contest logic (contestResult):
+        - correct  → skip    (opposing team says it was a skip)
+        - skip     → correct (giving benefit of the doubt)
+        - taboo    → skip    (opposing team disputes the taboo call)
+
+      Points are NOT applied yet. Only after "Confirm & Continue"
+      does `commitTurn()` run, which:
+        1. Iterates log entries.
+        2. correct  → +1 to active team
+        3. skip     → 0 (no change)
+        4. taboo    → applies penalty (default −1) to active team
+        5. Updates scoreboard display.
+        6. Advances to next team's turn or end game.
+    -->
+
+    <div class="card" style="padding:14px 16px">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px">
+        The opposing team can contest any call. Points apply after you confirm.
+      </div>
+      <div id="review-list"></div>
+    </div>
+
+    <div class="card" style="padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="small muted">Pending score</div>
+          <div id="review-pending-score" style="font-family:var(--font-display);font-size:32px;letter-spacing:0.03em;color:var(--green)">+0</div>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="Game.commitTurn()">
+          Confirm →
+        </button>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- ============================
+       SCREEN: GAME OVER
+  ============================ -->
+  <div id="screen-gameover" class="screen" style="justify-content:center;align-items:center;text-align:center;gap:20px">
+    <div class="small muted" style="letter-spacing:0.12em;text-transform:uppercase">Game Over</div>
+    <div class="podium-winner pop" id="winner-card">
+      <div class="podium-trophy">🏆</div>
+      <div class="podium-name" id="winner-name">—</div>
+      <div class="podium-score" id="winner-score">—</div>
+    </div>
+
+    <div class="card" style="width:100%">
+      <div class="score-strip">
+        <div class="team-score left">
+          <div class="team-name" id="go-a-name">—</div>
+          <div class="team-pts a" id="go-a-pts">0</div>
+        </div>
+        <div class="vs-label">VS</div>
+        <div class="team-score right">
+          <div class="team-name" id="go-b-name">—</div>
+          <div class="team-pts b" id="go-b-pts">0</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-full btn-lg" onclick="Game.resetGame()">Play Again</button>
+    <div style="height:8px"></div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- EXIT CONFIRM OVERLAY -->
+<div class="overlay" id="overlay-exit">
+  <div class="overlay-sheet">
+    <div class="overlay-title">Exit game?</div>
+    <div class="overlay-sub">Current scores and progress will be lost.</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+      <button class="btn btn-red btn-full" onclick="Game.resetGame();UI.hideOverlays()">Exit to Lobby</button>
+      <button class="btn btn-ghost btn-full" onclick="UI.hideOverlays()">Keep Playing</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCORE EDITOR OVERLAY -->
+<div class="overlay" id="overlay-scores">
+  <div class="overlay-sheet">
+    <div class="overlay-title">Edit Scores</div>
+    <div class="overlay-sub">Manually correct any score.</div>
+    <div id="score-editor-rows" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"></div>
+    <button class="btn btn-primary btn-full" style="margin-top:4px" onclick="UI.hideOverlays()">Done</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   BUILT-IN WORD PACKS
+   Schema: { id, name, cards: [{ word, tabooWords:[5] }] }
+============================================================ */
+const BUILT_IN_PACKS = [
+  {
+    id: 'builtin-general',
+    name: 'General Knowledge',
+    builtin: true,
+    cards: [
+      { word: 'Ocean', tabooWords: ['Sea', 'Water', 'Wave', 'Beach', 'Blue'] },
+      { word: 'Airplane', tabooWords: ['Fly', 'Plane', 'Jet', 'Air', 'Travel'] },
+      { word: 'Hospital', tabooWords: ['Doctor', 'Nurse', 'Sick', 'Medical', 'Health'] },
+      { word: 'Library', tabooWords: ['Book', 'Read', 'Quiet', 'Study', 'Shelf'] },
+      { word: 'Mountain', tabooWords: ['Hill', 'Peak', 'Snow', 'Climb', 'High'] },
+      { word: 'Guitar', tabooWords: ['Music', 'String', 'Play', 'Band', 'Strum'] },
+      { word: 'Camera', tabooWords: ['Photo', 'Picture', 'Lens', 'Snap', 'Shoot'] },
+      { word: 'Wedding', tabooWords: ['Marriage', 'Bride', 'Ring', 'Love', 'Vow'] },
+      { word: 'Volcano', tabooWords: ['Lava', 'Erupt', 'Fire', 'Hot', 'Mountain'] },
+      { word: 'Telescope', tabooWords: ['Star', 'Space', 'Look', 'Sky', 'Lens'] },
+      { word: 'Lighthouse', tabooWords: ['Light', 'Sea', 'Boat', 'Coast', 'Beam'] },
+      { word: 'Roller Coaster', tabooWords: ['Ride', 'Fast', 'Scary', 'Loop', 'Theme'] },
+    ]
+  },
+  {
+    id: 'builtin-tech',
+    name: 'Tech & Science',
+    builtin: true,
+    cards: [
+      { word: 'Algorithm', tabooWords: ['Code', 'Computer', 'Math', 'Step', 'Process'] },
+      { word: 'Black Hole', tabooWords: ['Space', 'Gravity', 'Dark', 'Star', 'Suck'] },
+      { word: 'Robot', tabooWords: ['Machine', 'Metal', 'Arm', 'AI', 'Science'] },
+      { word: 'Satellite', tabooWords: ['Space', 'Orbit', 'Signal', 'Sky', 'Moon'] },
+      { word: 'Virus', tabooWords: ['Sick', 'Infection', 'Computer', 'Spread', 'Germ'] },
+      { word: 'Battery', tabooWords: ['Charge', 'Power', 'Electric', 'Energy', 'Cell'] },
+      { word: 'WiFi', tabooWords: ['Internet', 'Wireless', 'Connect', 'Signal', 'Network'] },
+      { word: 'Password', tabooWords: ['Secret', 'Login', 'Code', 'Key', 'Account'] },
+      { word: 'DNA', tabooWords: ['Gene', 'Helix', 'Cell', 'Biology', 'Double'] },
+      { word: 'Microscope', tabooWords: ['Small', 'Lens', 'Science', 'Look', 'Lab'] },
+    ]
+  },
+  {
+    id: 'builtin-culture',
+    name: 'Pop Culture',
+    builtin: true,
+    cards: [
+      { word: 'Superhero', tabooWords: ['Marvel', 'Cape', 'Power', 'DC', 'Comic'] },
+      { word: 'Streaming', tabooWords: ['Netflix', 'Watch', 'Show', 'Online', 'Video'] },
+      { word: 'Podcast', tabooWords: ['Listen', 'Audio', 'Show', 'Host', 'Episode'] },
+      { word: 'Emoji', tabooWords: ['Face', 'Phone', 'Symbol', 'Text', 'Send'] },
+      { word: 'Meme', tabooWords: ['Funny', 'Internet', 'Image', 'Viral', 'Share'] },
+      { word: 'Hip-Hop', tabooWords: ['Rap', 'Music', 'Beat', 'Rhyme', 'DJ'] },
+      { word: 'Olympics', tabooWords: ['Sport', 'Gold', 'Medal', 'Race', 'World'] },
+      { word: 'Sushi', tabooWords: ['Fish', 'Japan', 'Rice', 'Roll', 'Raw'] },
+      { word: 'Yoga', tabooWords: ['Stretch', 'Pose', 'Meditate', 'Balance', 'Exercise'] },
+      { word: 'Sneaker', tabooWords: ['Shoe', 'Nike', 'Foot', 'Run', 'Jordan'] },
+    ]
+  }
+];
+
+/* ============================================================
+   PACK MANAGER
+   Handles CRUD for custom packs in localStorage.
+============================================================ */
+const PackManager = (() => {
+  const STORAGE_KEY = 'taboo_custom_packs';
+  let pendingCards = []; // cards being built before saving the pack
+
+  function getCustomPacks() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+  function saveCustomPacks(packs) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(packs));
+  }
+  function getAllPacks() {
+    return [...BUILT_IN_PACKS, ...getCustomPacks()];
+  }
+
+  function addCard() {
+    const packName = document.getElementById('new-pack-name').value.trim();
+    const word = document.getElementById('new-word').value.trim();
+    const forbidden = [...document.querySelectorAll('.forbidden-input')]
+      .map(i => i.value.trim()).filter(Boolean);
+
+    if (!packName) { UI.toast('Enter a pack name'); return; }
+    if (!word)     { UI.toast('Enter a target word'); return; }
+    if (forbidden.length < 3) { UI.toast('Add at least 3 forbidden words'); return; }
+
+    pendingCards.push({ word, tabooWords: forbidden });
+
+    // Visual feedback
+    const preview = document.getElementById('card-preview');
+    const list    = document.getElementById('card-preview-list');
+    preview.style.display = 'flex';
+    const chip = document.createElement('span');
+    chip.className = 'chip chip-team-a';
+    chip.textContent = word;
+    list.appendChild(chip);
+
+    // Clear word + forbidden fields (keep pack name)
+    document.getElementById('new-word').value = '';
+    document.querySelectorAll('.forbidden-input').forEach(i => i.value = '');
+    UI.toast(`"${word}" added ✓`);
+  }
+
+  function savePack() {
+    const packName = document.getElementById('new-pack-name').value.trim();
+    if (!packName) { UI.toast('Enter a pack name'); return; }
+    if (pendingCards.length === 0) { UI.toast('Add at least one card'); return; }
+
+    const customs = getCustomPacks();
+    const existing = customs.find(p => p.name.toLowerCase() === packName.toLowerCase());
+
+    if (existing) {
+      existing.cards.push(...pendingCards);
+      saveCustomPacks(customs);
+      UI.toast(`Added ${pendingCards.length} cards to "${packName}"`);
+    } else {
+      const newPack = {
+        id: 'custom-' + Date.now(),
+        name: packName,
+        builtin: false,
+        cards: [...pendingCards]
+      };
+      customs.push(newPack);
+      saveCustomPacks(customs);
+      UI.toast(`Pack "${packName}" saved!`);
+    }
+
+    // Reset
+    pendingCards = [];
+    document.getElementById('new-pack-name').value = '';
+    document.getElementById('new-word').value = '';
+    document.querySelectorAll('.forbidden-input').forEach(i => i.value = '');
+    document.getElementById('card-preview').style.display = 'none';
+    document.getElementById('card-preview-list').innerHTML = '';
+
+    UI.renderLobbyPacks();
+    UI.renderManagePacks();
+  }
+
+  function deletePack(id) {
+    const customs = getCustomPacks().filter(p => p.id !== id);
+    saveCustomPacks(customs);
+    // Remove from selected if it was selected
+    const idx = Game.state.selectedPacks.indexOf(id);
+    if (idx !== -1) Game.state.selectedPacks.splice(idx, 1);
+    UI.renderLobbyPacks();
+    UI.renderManagePacks();
+    UI.renderDeckSummary();
+    UI.toast('Pack deleted');
+  }
+
+  return { getCustomPacks, getAllPacks, addCard, savePack, deletePack };
+})();
+
+/* ============================================================
+   DECK MODULE
+   Fisher-Yates shuffle + draw logic.
+============================================================ */
+const Deck = (() => {
+  /** Fisher-Yates in-place shuffle */
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function build(selectedPackIds) {
+    const all = PackManager.getAllPacks();
+    const cards = [];
+    selectedPackIds.forEach(id => {
+      const pack = all.find(p => p.id === id);
+      if (pack) cards.push(...pack.cards);
+    });
+    return shuffle([...cards]);
+  }
+
+  return { shuffle, build };
+})();
+
+/* ============================================================
+   TIMER MODULE
+   Precision countdown using setInterval.
+============================================================ */
+const Timer = (() => {
+  let interval = null;
+  let remaining = 0;
+  let total = 0;
+  let onTick = null;
+  let onExpire = null;
+
+  const CIRCUMFERENCE = 2 * Math.PI * 27; // ~169.6
+
+  function start(seconds, tickCb, expireCb) {
+    stop();
+    remaining = seconds;
+    total = seconds;
+    onTick = tickCb;
+    onExpire = expireCb;
+    _render();
+    interval = setInterval(_step, 1000);
+  }
+
+  function _step() {
+    remaining--;
+    _render();
+    if (onTick) onTick(remaining);
+    if (remaining <= 0) { stop(); if (onExpire) onExpire(); }
+  }
+
+  function _render() {
+    const pct = remaining / total;
+    const offset = CIRCUMFERENCE * (1 - pct);
+    const track = document.getElementById('timer-track');
+    const display = document.getElementById('timer-display');
+    const bar = document.getElementById('progress-fill');
+    if (!track) return;
+
+    track.style.strokeDashoffset = offset;
+    display.textContent = remaining;
+    if (bar) bar.style.width = (pct * 100) + '%';
+
+    // Color shift: green → amber → red
+    const color = remaining > total * 0.5 ? 'var(--green)'
+                : remaining > total * 0.2 ? 'var(--amber)'
+                : 'var(--red)';
+    track.style.stroke = color;
+    if (bar) bar.style.background = color;
+  }
+
+  function stop() {
+    clearInterval(interval);
+    interval = null;
+  }
+
+  function getRemaining() { return remaining; }
+
+  return { start, stop, getRemaining };
+})();
+
+/* ============================================================
+   UI MODULE
+   Handles all DOM rendering and screen transitions.
+============================================================ */
+const UI = (() => {
+  let _toastTimer = null;
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    // scroll to top
+    document.getElementById(id).scrollTop = 0;
+  }
+
+  function toast(msg, dur = 2200) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+  }
+
+  function switchPackTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.getElementById('pack-tab-create').style.display = tab === 'create' ? '' : 'none';
+    document.getElementById('pack-tab-ai').style.display     = tab === 'ai'     ? '' : 'none';
+    document.getElementById('pack-tab-manage').style.display = tab === 'manage' ? '' : 'none';
+    if (tab === 'manage') renderManagePacks();
+  }
+
+  function renderLobbyPacks() {
+    const list = document.getElementById('pack-list');
+    const noMsg = document.getElementById('no-packs-msg');
+    const packs = PackManager.getAllPacks();
+    list.innerHTML = '';
+
+    if (packs.length === 0) { noMsg.style.display = ''; return; }
+    noMsg.style.display = 'none';
+
+    packs.forEach(pack => {
+      const el = document.createElement('div');
+      el.className = 'pack-badge';
+      el.dataset.id = pack.id;
+
+      if (Game.state.selectedPacks.includes(pack.id)) el.classList.add('selected');
+
+      el.innerHTML = `
+        <div class="pack-dot"></div>
+        <div class="pack-name">${pack.name}</div>
+        <div class="pack-count">${pack.cards.length} cards</div>
+        ${!pack.builtin ? `<span class="pack-del" data-del="${pack.id}">✕</span>` : ''}
+      `;
+
+      el.addEventListener('click', (e) => {
+        if (e.target.dataset.del) { PackManager.deletePack(e.target.dataset.del); return; }
+        Game.togglePack(pack.id);
+        el.classList.toggle('selected', Game.state.selectedPacks.includes(pack.id));
+        el.querySelector('.pack-dot').style.background = el.classList.contains('selected') ? 'var(--blue)' : '';
+        UI.renderDeckSummary();
+      });
+
+      list.appendChild(el);
+    });
+  }
+
+  function renderManagePacks() {
+    const list = document.getElementById('manage-pack-list');
+    const noMsg = document.getElementById('manage-no-packs');
+    const packs = PackManager.getCustomPacks();
+    list.innerHTML = '';
+
+    if (packs.length === 0) { noMsg.style.display = ''; return; }
+    noMsg.style.display = 'none';
+
+    packs.forEach(pack => {
+      const el = document.createElement('div');
+      el.className = 'pack-badge';
+      el.innerHTML = `
+        <div class="pack-name">${pack.name}</div>
+        <div class="pack-count">${pack.cards.length} cards</div>
+        <span class="pack-del" onclick="PackManager.deletePack('${pack.id}')">✕</span>
+      `;
+      list.appendChild(el);
+    });
+  }
+
+  function renderWordCard(card) {
+    document.getElementById('current-word').textContent = card.word;
+    const list = document.getElementById('taboo-list');
+    list.innerHTML = '';
+    card.tabooWords.forEach(w => {
+      const div = document.createElement('div');
+      div.className = 'taboo-word';
+      div.textContent = w;
+      list.appendChild(div);
+    });
+    document.getElementById('word-card-inner').classList.remove('flipped');
+  }
+
+  function updateScoreStrip(teamA, teamB) {
+    ['ts','go'].forEach(prefix => {
+      const an = document.getElementById(`${prefix}-a-name`);
+      const ap = document.getElementById(`${prefix}-a-pts`);
+      const bn = document.getElementById(`${prefix}-b-name`);
+      const bp = document.getElementById(`${prefix}-b-pts`);
+      if (an) { an.textContent = teamA.name; ap.textContent = teamA.score; }
+      if (bn) { bn.textContent = teamB.name; bp.textContent = teamB.score; }
+    });
+  }
+
+  function flashScreen(type) {
+    const app = document.getElementById('app');
+    app.classList.remove('flash-correct','flash-taboo','shake');
+    void app.offsetWidth; // force reflow
+    if (type === 'correct') app.classList.add('flash-correct');
+    if (type === 'taboo')   { app.classList.add('flash-taboo','shake'); }
+  }
+
+  function renderReview(log, activeTeam) {
+    const list = document.getElementById('review-list');
+    list.innerHTML = '';
+    let pending = 0;
+
+    log.forEach((entry, idx) => {
+      const item = document.createElement('div');
+      item.className = 'review-item';
+      item.id = `ri-${idx}`;
+
+      const pts = entry.result === 'correct' ? 1
+                : entry.result === 'taboo'   ? Game.state.settings.tabooPoints
+                : 0;
+      pending += pts;
+
+      item.innerHTML = `
+        <div class="ri-word">${entry.card.word}</div>
+        <div class="ri-badge ${entry.result}" id="ri-badge-${idx}">${entry.result}</div>
+        <button class="ri-contest" onclick="Game.contestResult(${idx})">Contest</button>
+      `;
+      list.appendChild(item);
+    });
+
+    document.getElementById('review-team-name').textContent = activeTeam.name + "'s Turn";
+    _updatePendingScore(log);
+  }
+
+  function _updatePendingScore(log) {
+    let pts = 0;
+    log.forEach(e => {
+      if (e.result === 'correct') pts += 1;
+      if (e.result === 'taboo')   pts += Game.state.settings.tabooPoints;
+    });
+    const el = document.getElementById('review-pending-score');
+    el.textContent = (pts >= 0 ? '+' : '') + pts;
+    el.style.color = pts >= 0 ? 'var(--green)' : 'var(--red)';
+  }
+
+  function refreshPendingScore() {
+    _updatePendingScore(Game.state.currentTurn.log);
+  }
+
+  function updateTurnScore(n) {
+    document.getElementById('turn-score').textContent = n;
+  }
+  function updateDeckRemaining(n) {
+    document.getElementById('deck-remaining').textContent = n;
+  }
+
+  function showExitConfirm() {
+    document.getElementById('overlay-exit').classList.add('show');
+  }
+
+  function showScoreEditor() {
+    const rows = document.getElementById('score-editor-rows');
+    rows.innerHTML = '';
+    Game.state.teams.forEach((team, idx) => {
+      const colorVar = idx === 0 ? 'var(--team-a)' : 'var(--team-b)';
+      const row = document.createElement('div');
+      row.className = 'score-edit-row';
+      row.innerHTML = `
+        <div class="score-edit-name">${team.name}</div>
+        <div class="score-stepper">
+          <button class="score-stepper-btn" onclick="Game.adjustScore(${idx},-1)">−</button>
+          <div class="score-stepper-val" id="se-val-${idx}" style="color:${colorVar}">${team.score}</div>
+          <button class="score-stepper-btn" onclick="Game.adjustScore(${idx},1)">+</button>
+        </div>
+      `;
+      rows.appendChild(row);
+    });
+    document.getElementById('overlay-scores').classList.add('show');
+  }
+
+  function hideOverlays() {
+    document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show'));
+    // Refresh score display after editing
+    updateScoreStrip(Game.state.teams[0], Game.state.teams[1]);
+  }
+
+  function renderDeckSummary() {
+    const allPacks = PackManager.getAllPacks();
+    const selected = Game.state.selectedPacks;
+    const summary  = document.getElementById('deck-summary');
+    const text     = document.getElementById('deck-summary-text');
+    const sub      = document.getElementById('deck-summary-packs');
+
+    if (selected.length === 0) {
+      summary.style.display = 'none';
+      return;
+    }
+
+    let totalCards = 0;
+    const names = [];
+    selected.forEach(id => {
+      const pack = allPacks.find(p => p.id === id);
+      if (pack) { totalCards += pack.cards.length; names.push(pack.name); }
+    });
+
+    summary.style.display = 'flex';
+    text.textContent = `${totalCards} cards in deck`;
+    sub.textContent  = selected.length === 1 ? names[0] : `${selected.length} packs combined`;
+  }
+
+  return {
+    showScreen, toast, switchPackTab,
+    renderLobbyPacks, renderManagePacks, renderWordCard,
+    updateScoreStrip, flashScreen, renderReview, refreshPendingScore,
+    updateTurnScore, updateDeckRemaining,
+    showExitConfirm, showScoreEditor, hideOverlays,
+    renderDeckSummary
+  };
+})();
+
+/* ============================================================
+   GAME MODULE
+   Central state machine and game logic.
+============================================================ */
+const Game = (() => {
+
+  const PHASES = { LOBBY:'LOBBY', TRANSITION:'TRANSITION', PLAYING:'PLAYING', REVIEW:'REVIEW', GAME_OVER:'GAME_OVER' };
+
+  // ─── State Object ──────────────────────────────────────────
+  const state = {
+    phase: PHASES.LOBBY,
+    teams: [
+      { name: 'Team Alpha', score: 0 },
+      { name: 'Team Bravo', score: 0 }
+    ],
+    settings: {
+      timerSeconds: 60,
+      rounds: 3,
+      tabooPoints: -1 // penalty per taboo hit
+    },
+    selectedPacks: ['builtin-general'], // default selection
+    deck: [],
+    usedCards: [],
+    currentCard: null,
+    currentTeamIdx: 0,  // 0 = A, 1 = B
+    // Tracks how many full rounds each team has had
+    roundCounts: [0, 0],
+    // currentTurn: ephemeral turn state
+    currentTurn: {
+      teamIdx: 0,
+      log: [], // [{ card, result }]
+      score: 0
+    }
+  };
+
+  // ─── Helpers ───────────────────────────────────────────────
+  function _readLobbyInputs() {
+    state.teams[0].name = document.getElementById('team-a-name').value.trim() || 'Team A';
+    state.teams[1].name = document.getElementById('team-b-name').value.trim() || 'Team B';
+    state.settings.timerSeconds = parseInt(document.getElementById('timer-range').value);
+    state.settings.rounds = parseInt(document.getElementById('rounds-input').value) || 3;
+  }
+
+  function togglePack(id) {
+    const idx = state.selectedPacks.indexOf(id);
+    if (idx === -1) state.selectedPacks.push(id);
+    else state.selectedPacks.splice(idx, 1);
+  }
+
+  function adjustPenalty(delta) {
+    state.settings.tabooPoints = Math.max(-5, Math.min(0, state.settings.tabooPoints + delta));
+    document.getElementById('penalty-val').textContent = state.settings.tabooPoints === 0 ? '0' : state.settings.tabooPoints;
+  }
+
+  function _drawCard() {
+    // If deck is empty, reshuffle only cards NOT played this turn
+    if (state.deck.length === 0) {
+      const thisRoundWords = new Set(state.currentTurn.log.map(e => e.card.word));
+      const reshuffleable = state.usedCards.filter(c => !thisRoundWords.has(c.word));
+
+      if (reshuffleable.length === 0) {
+        // Truly exhausted — show notice and stop drawing
+        UI.toast('All cards used this turn!');
+        return state.currentCard; // return same card rather than null crash
+      }
+
+      state.deck = Deck.shuffle(reshuffleable);
+      // Remove reshuffled cards from usedCards to avoid double tracking
+      state.usedCards = state.usedCards.filter(c => thisRoundWords.has(c.word));
+      UI.toast('Deck reshuffled (skipping this turn\'s cards)');
+    }
+    const card = state.deck.pop();
+    state.usedCards.push(card);
+    state.currentCard = card;
+    return card;
+  }
+
+  // ─── PHASE: Start Game ─────────────────────────────────────
+  function startGame() {
+    _readLobbyInputs();
+    if (state.selectedPacks.length === 0) { UI.toast('Select at least one pack'); return; }
+
+    const totalCards = state.selectedPacks.reduce((sum, id) => {
+      const pack = PackManager.getAllPacks().find(p => p.id === id);
+      return pack ? sum + pack.cards.length : sum;
+    }, 0);
+    if (totalCards === 0) { UI.toast('No cards in selected packs'); return; }
+
+    state.teams[0].score = 0;
+    state.teams[1].score = 0;
+    state.roundCounts = [0, 0];
+    state.currentTeamIdx = 0;
+    state.deck = Deck.build(state.selectedPacks);
+    state.usedCards = [];
+
+    state.phase = PHASES.TRANSITION;
+    SoundEngine.start();
+    _showTransition();
+  }
+
+  // ─── PHASE: Transition Screen ──────────────────────────────
+  function _showTransition() {
+    const team = state.teams[state.currentTeamIdx];
+    document.getElementById('transition-team').textContent = team.name;
+    document.getElementById('transition-sub').textContent = "IT'S YOUR TURN";
+    document.getElementById('transition-icon').textContent = state.currentTeamIdx === 0 ? '🔵' : '🔴';
+    UI.updateScoreStrip(state.teams[0], state.teams[1]);
+    UI.showScreen('screen-transition');
+  }
+
+  // ─── PHASE: Start Turn ─────────────────────────────────────
+  function startTurn() {
+    state.currentTurn = {
+      teamIdx: state.currentTeamIdx,
+      log: [],
+      score: 0
+    };
+
+    const chip = document.getElementById('playing-team-chip');
+    chip.textContent = state.teams[state.currentTeamIdx].name;
+
+    const card = _drawCard();
+    if (!card) { UI.toast('No cards available!'); return; }
+    UI.renderWordCard(card);
+    UI.updateTurnScore(0);
+    UI.updateDeckRemaining(state.deck.length);
+
+    state.phase = PHASES.PLAYING;
+    UI.showScreen('screen-playing');
+
+    Timer.start(
+      state.settings.timerSeconds,
+      (rem) => {
+        // Tick sound for last 5 seconds
+        if (rem <= 5 && rem > 0) SoundEngine.tick();
+      },
+      () => {
+        SoundEngine.expire();
+        endTurn();
+      }
+    );
+  }
+
+  // ─── PHASE: Mark Result (called by action buttons) ─────────
+  function markResult(result) {
+    if (state.phase !== PHASES.PLAYING) return;
+    if (!state.currentCard) return;
+
+    const entry = { card: state.currentCard, result };
+    state.currentTurn.log.push(entry);
+
+    // Visual + audio feedback
+    if (result === 'correct') {
+      UI.flashScreen('correct');
+      SoundEngine.correct();
+      state.currentTurn.score += 1;
+    } else if (result === 'taboo') {
+      UI.flashScreen('taboo');
+      SoundEngine.taboo();
+      // Brief flip animation to show taboo face
+      const inner = document.getElementById('word-card-inner');
+      inner.classList.add('flipped');
+      setTimeout(() => {
+        inner.classList.remove('flipped');
+        const card = _drawCard();
+        if (card) { UI.renderWordCard(card); UI.updateDeckRemaining(state.deck.length); }
+      }, 700);
+      return; // don't draw yet; wait for animation
+    } else if (result === 'skip') {
+      SoundEngine.skip();
+    }
+
+    UI.updateTurnScore(state.currentTurn.score);
+
+    // Draw next
+    const card = _drawCard();
+    if (card) { UI.renderWordCard(card); UI.updateDeckRemaining(state.deck.length); }
+  }
+
+  // ─── PHASE: End Turn → Review ──────────────────────────────
+  function endTurn() {
+    Timer.stop();
+    state.phase = PHASES.REVIEW;
+    const activeTeam = state.teams[state.currentTurn.teamIdx];
+    UI.renderReview(state.currentTurn.log, activeTeam);
+    UI.showScreen('screen-review');
+  }
+
+  // ─── REVIEW: Contest a result ──────────────────────────────
+  /**
+   * contestResult(idx):
+   * Cycles the result of a log entry so the opposing team can push back.
+   * correct → skip | skip → correct | taboo → skip
+   * After cycling, re-renders the badge and updates the pending score.
+   */
+  function contestResult(idx) {
+    const entry = state.currentTurn.log[idx];
+    if (!entry) return;
+
+    if      (entry.result === 'correct') entry.result = 'skip';
+    else if (entry.result === 'skip')    entry.result = 'correct';
+    else if (entry.result === 'taboo')   entry.result = 'skip';
+
+    const badge = document.getElementById(`ri-badge-${idx}`);
+    if (badge) {
+      badge.className = `ri-badge ${entry.result}`;
+      badge.textContent = entry.result;
+    }
+    UI.refreshPendingScore();
+  }
+
+  // ─── REVIEW: Commit turn → apply score ────────────────────
+  /**
+   * commitTurn():
+   * After the review phase, this is called when "Confirm & Continue" is pressed.
+   * 1. Iterates through log entries.
+   * 2. correct  → +1 to the active team
+   * 3. skip     → 0 (no penalty, no reward)
+   * 4. taboo    → applies settings.tabooPoints (usually -1) to active team
+   * 5. Clamps score to 0 (no negative total scores).
+   * 6. Advances game: next team's turn, or game over if rounds exhausted.
+   */
+  function commitTurn() {
+    const teamIdx = state.currentTurn.teamIdx;
+    let delta = 0;
+
+    state.currentTurn.log.forEach(entry => {
+      if (entry.result === 'correct') delta += 1;
+      if (entry.result === 'taboo')   delta += state.settings.tabooPoints;
+    });
+
+    state.teams[teamIdx].score = Math.max(0, state.teams[teamIdx].score + delta);
+
+    // Increment round count for this team
+    state.roundCounts[teamIdx]++;
+
+    // Check game over
+    const totalRoundsNeeded = state.settings.rounds;
+    const bothTeamsDone = state.roundCounts[0] >= totalRoundsNeeded && state.roundCounts[1] >= totalRoundsNeeded;
+
+    if (bothTeamsDone) {
+      _endGame(); return;
+    }
+
+    // Advance to next team
+    state.currentTeamIdx = state.currentTeamIdx === 0 ? 1 : 0;
+
+    // If next team has exhausted their rounds, skip to end
+    if (state.roundCounts[state.currentTeamIdx] >= totalRoundsNeeded) {
+      // Check if the other team is also done
+      const otherIdx = state.currentTeamIdx === 0 ? 1 : 0;
+      if (state.roundCounts[otherIdx] >= totalRoundsNeeded) {
+        _endGame(); return;
+      }
+      // Actually the other team still has rounds, keep going
+    }
+
+    state.phase = PHASES.TRANSITION;
+    _showTransition();
+  }
+
+  // ─── PHASE: Game Over ──────────────────────────────────────
+  function _endGame() {
+    state.phase = PHASES.GAME_OVER;
+    const a = state.teams[0], b = state.teams[1];
+    let winnerName, winnerSub;
+
+    if (a.score > b.score) {
+      winnerName = a.name; winnerSub = `${a.score} pts vs ${b.score} pts`;
+    } else if (b.score > a.score) {
+      winnerName = b.name; winnerSub = `${b.score} pts vs ${a.score} pts`;
+    } else {
+      winnerName = "IT'S A TIE"; winnerSub = `${a.score} pts each`;
+      document.querySelector('.podium-trophy').textContent = '🤝';
+    }
+
+    document.getElementById('winner-name').textContent = winnerName;
+    document.getElementById('winner-score').textContent = winnerSub;
+    document.getElementById('go-a-name').textContent = a.name;
+    document.getElementById('go-a-pts').textContent = a.score;
+    document.getElementById('go-b-name').textContent = b.name;
+    document.getElementById('go-b-pts').textContent = b.score;
+
+    UI.showScreen('screen-gameover');
+  }
+
+  // ─── Reset ─────────────────────────────────────────────────
+  function resetGame() {
+    Timer.stop();
+    state.teams[0].score = 0;
+    state.teams[1].score = 0;
+    state.roundCounts = [0, 0];
+    state.currentTeamIdx = 0;
+    state.deck = [];
+    state.usedCards = [];
+    state.currentCard = null;
+    state.currentTurn = { teamIdx: 0, log: [], score: 0 };
+    state.phase = PHASES.LOBBY;
+    document.querySelector('.podium-trophy').textContent = '🏆';
+    UI.showScreen('screen-lobby');
+  }
+
+  function adjustScore(teamIdx, delta) {
+    state.teams[teamIdx].score = Math.max(0, state.teams[teamIdx].score + delta);
+    const el = document.getElementById(`se-val-${teamIdx}`);
+    if (el) el.textContent = state.teams[teamIdx].score;
+  }
+
+  return {
+    state, startGame, startTurn, markResult,
+    endTurn, contestResult, commitTurn, resetGame,
+    togglePack, adjustPenalty, adjustScore
+  };
+})();
+
+/* ============================================================
+   SOUND ENGINE
+   Web Audio API — zero external dependencies.
+   All sounds synthesized procedurally.
+============================================================ */
+const SoundEngine = (() => {
+  let ctx = null;
+  let enabled = true;
+
+  function _ctx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Resume if suspended (iOS requires user gesture)
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function _play(fn) {
+    if (!enabled) return;
+    try { fn(_ctx()); } catch(e) { /* silent fail */ }
+  }
+
+  // ─── Sounds ───────────────────────────────────────────────
+
+  /** Correct — bright upward ding */
+  function correct() {
+    _play(c => {
+      const now = c.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc  = c.createOscillator();
+        const gain = c.createGain();
+        osc.connect(gain); gain.connect(c.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0, now + i * 0.08);
+        gain.gain.linearRampToValueAtTime(0.25, now + i * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.3);
+      });
+    });
+  }
+
+  /** Skip — neutral swoosh */
+  function skip() {
+    _play(c => {
+      const now = c.currentTime;
+      const osc  = c.createOscillator();
+      const gain = c.createGain();
+      osc.connect(gain); gain.connect(c.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.18);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now); osc.stop(now + 0.2);
+    });
+  }
+
+  /** Taboo — harsh buzzer */
+  function taboo() {
+    _play(c => {
+      const now = c.currentTime;
+      // Low square buzz
+      const osc  = c.createOscillator();
+      const gain = c.createGain();
+      osc.connect(gain); gain.connect(c.destination);
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.setValueAtTime(90,  now + 0.1);
+      osc.frequency.setValueAtTime(110, now + 0.2);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.setValueAtTime(0.35, now + 0.25);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.start(now); osc.stop(now + 0.45);
+    });
+  }
+
+  /** Timer tick — soft click for last 5 seconds */
+  function tick() {
+    _play(c => {
+      const now  = c.currentTime;
+      const osc  = c.createOscillator();
+      const gain = c.createGain();
+      osc.connect(gain); gain.connect(c.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1200, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.start(now); osc.stop(now + 0.07);
+    });
+  }
+
+  /** Timer expire — descending alarm */
+  function expire() {
+    _play(c => {
+      const now = c.currentTime;
+      [440, 370, 294, 220].forEach((freq, i) => {
+        const osc  = c.createOscillator();
+        const gain = c.createGain();
+        osc.connect(gain); gain.connect(c.destination);
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now + i * 0.15);
+        gain.gain.setValueAtTime(0.22, now + i * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.12);
+        osc.start(now + i * 0.15);
+        osc.stop(now + i * 0.15 + 0.15);
+      });
+    });
+  }
+
+  /** Game start — ascending fanfare */
+  function start() {
+    _play(c => {
+      const now = c.currentTime;
+      [261.63, 329.63, 392, 523.25].forEach((freq, i) => {
+        const osc  = c.createOscillator();
+        const gain = c.createGain();
+        osc.connect(gain); gain.connect(c.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.1);
+        gain.gain.setValueAtTime(0, now + i * 0.1);
+        gain.gain.linearRampToValueAtTime(0.2, now + i * 0.1 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+        osc.start(now + i * 0.1);
+        osc.stop(now + i * 0.1 + 0.4);
+      });
+    });
+  }
+
+  function toggle() {
+    enabled = !enabled;
+    const pill = document.getElementById('sound-toggle-pill');
+    if (pill) pill.classList.toggle('on', enabled);
+    UI.toast(enabled ? '🔊 Sound on' : '🔇 Sound off');
+  }
+
+  function isEnabled() { return enabled; }
+
+  return { correct, skip, taboo, tick, expire, start, toggle, isEnabled };
+})();
+
+/* ============================================================
+   AI PACK GENERATOR
+   Uses the Anthropic API (Claude-in-Claude) to generate
+   word packs from a user-supplied topic.
+============================================================ */
+const AIPackGen = (() => {
+  let _lastCards = [];
+  let _lastTopic = '';
+
+  function _setStatus(type, msg, showSpinner = false) {
+    const area    = document.getElementById('ai-status-area');
+    const text    = document.getElementById('ai-status-text');
+    const spinner = document.getElementById('ai-spinner');
+    area.style.display = 'flex';
+    area.className = `ai-status ${type}`;
+    text.textContent = msg;
+    spinner.style.display = showSpinner ? 'block' : 'none';
+  }
+
+  function _hideStatus() {
+    document.getElementById('ai-status-area').style.display = 'none';
+  }
+
+  function _setGenerating(on) {
+    const btn = document.getElementById('ai-gen-btn');
+    btn.disabled = on;
+    btn.textContent = on ? '✦ Generating…' : '✦ Generate Pack';
+  }
+
+  async function generate(topic, count) {
+    topic = topic ?? document.getElementById('ai-topic-input').value.trim();
+    count = count ?? parseInt(document.getElementById('ai-count-range').value);
+    _lastTopic = topic;
+
+    if (!topic) { UI.toast('Enter a topic first'); return; }
+
+    _setGenerating(true);
+    _setStatus('loading', `Generating ${count} "${topic}" cards…`, true);
+    document.getElementById('ai-cards-preview').style.display = 'none';
+
+    const prompt = `Generate exactly ${count} Taboo game cards for the topic: "${topic}".
+
+Return ONLY a JSON array, no markdown, no explanation. Each element:
+{
+  "word": "Target Word",
+  "tabooWords": ["word1","word2","word3","word4","word5"]
+}
+
+Rules:
+- Target words should be specific nouns, famous things, or concepts related to "${topic}"
+- Each tabooWords array must have exactly 5 words
+- Taboo words must be the most obvious words someone would use to describe the target
+- All words should be appropriate for a party game (all ages)
+- No duplicates across the entire array
+- Return ONLY the JSON array, nothing else`;
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || 'API error');
+
+      const raw = data.content.map(b => b.text || '').join('');
+      const clean = raw.replace(/```json|```/g, '').trim();
+      const cards = JSON.parse(clean);
+
+      if (!Array.isArray(cards) || cards.length === 0) throw new Error('No cards returned');
+
+      _lastCards = cards;
+      _renderPreview(cards, topic);
+      _setStatus('success', `✓ ${cards.length} cards generated`, false);
+      setTimeout(_hideStatus, 2000);
+
+    } catch(err) {
+      _setStatus('error', `Error: ${err.message}`, false);
+    } finally {
+      _setGenerating(false);
+    }
+  }
+
+  function _renderPreview(cards, topic) {
+    const grid    = document.getElementById('ai-cards-list');
+    const preview = document.getElementById('ai-cards-preview');
+    const count   = document.getElementById('ai-preview-count');
+
+    grid.innerHTML = '';
+    count.textContent = `${cards.length} cards for "${topic}"`;
+
+    cards.forEach(card => {
+      const el = document.createElement('div');
+      el.className = 'ai-preview-card';
+      el.innerHTML = `
+        <div class="ai-preview-word">${card.word}</div>
+        <div class="ai-preview-taboos">
+          ${(card.tabooWords || []).map(w => `<span class="ai-taboo-chip">${w}</span>`).join('')}
+        </div>
+      `;
+      grid.appendChild(el);
+    });
+
+    // Pre-fill pack name
+    document.getElementById('ai-save-name').value = topic;
+    preview.style.display = 'block';
+  }
+
+  function regenerate() {
+    generate(_lastTopic, parseInt(document.getElementById('ai-count-range').value));
+  }
+
+  function savePack() {
+    if (_lastCards.length === 0) { UI.toast('Generate cards first'); return; }
+    const name = document.getElementById('ai-save-name').value.trim() || _lastTopic || 'AI Pack';
+
+    const customs = PackManager.getCustomPacks();
+    const existing = customs.find(p => p.name.toLowerCase() === name.toLowerCase());
+
+    if (existing) {
+      existing.cards.push(..._lastCards);
+      const store = JSON.parse(localStorage.getItem('taboo_custom_packs') || '[]');
+      const idx = store.findIndex(p => p.id === existing.id);
+      if (idx !== -1) { store[idx] = existing; localStorage.setItem('taboo_custom_packs', JSON.stringify(store)); }
+    } else {
+      const newPack = { id: 'ai-' + Date.now(), name, builtin: false, cards: [..._lastCards] };
+      const store = PackManager.getCustomPacks();
+      store.push(newPack);
+      localStorage.setItem('taboo_custom_packs', JSON.stringify(store));
+    }
+
+    _lastCards = [];
+    document.getElementById('ai-cards-preview').style.display = 'none';
+    document.getElementById('ai-topic-input').value = '';
+    UI.toast(`✓ "${name}" saved to your packs!`);
+    UI.renderLobbyPacks();
+    UI.renderManagePacks();
+    SoundEngine.start();
+  }
+
+  return { generate, regenerate, savePack };
+})();
+
+/* ============================================================
+   INIT
+============================================================ */
+(function init() {
+  // Wire up timer slider label
+  const timerRange = document.getElementById('timer-range');
+  const timerLabel = document.getElementById('timer-label');
+  timerRange.addEventListener('input', () => {
+    timerLabel.textContent = timerRange.value + 's';
+  });
+
+  // AI count slider label
+  const aiRange = document.getElementById('ai-count-range');
+  const aiLabel = document.getElementById('ai-count-label');
+  if (aiRange) aiRange.addEventListener('input', () => { aiLabel.textContent = aiRange.value; });
+
+  // Render lobby packs
+  UI.renderLobbyPacks();
+  UI.renderDeckSummary();
+})();
+</script>
+</body>
+</html>
